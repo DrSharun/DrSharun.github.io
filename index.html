@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OneCase</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#4a1d86">
+<meta name="claude:search" content="A case logbook for doctors of any speciality. Add a photo, a diagnosis and one line learned, search past cases and keep a daily streak. Photos stay on this device; backups can be saved and restored.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f5f9;--card:#fff;--ink:#221b33;--mute:#6a6480;--line:#dcd8e6;--violet:#5b2a9d;--on:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17131f;--card:#221c2e;--ink:#eeeaf6;--mute:#a59dbb;--line:#3a3249;--violet:#b99af0;--on:#17131f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#17131f;--card:#221c2e;--ink:#eeeaf6;--mute:#a59dbb;--line:#3a3249;--violet:#b99af0;--on:#17131f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+h1{font:500 2rem Newsreader,Georgia,serif;margin:.5rem 0 0}
+p{margin:.25rem 0}.mute{color:var(--mute);font-size:.9rem}
+form,article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin:1rem 0}
+label{display:block;font-weight:600;margin:.5rem 0 .25rem}
+input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem}
+button,.btn{font:600 1rem Figtree,system-ui,sans-serif;border:1px solid var(--violet);border-radius:8px;padding:.6rem 1rem;background:none;color:var(--violet);cursor:pointer}
+button.main{background:var(--violet);color:var(--on);width:100%;margin-top:1rem}
+img{max-width:100%;border-radius:8px;display:block;margin:.5rem 0}
+article h2{font-size:1.05rem;margin:0}
+blockquote{margin:.5rem 0;font:500 1.25rem/1.4 Newsreader,Georgia,serif;border-left:3px solid var(--violet);padding-left:.75rem;overflow-wrap:anywhere}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+body{padding-bottom:5.5rem}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:.4rem .4rem calc(.4rem + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;padding:.5rem 0;color:var(--mute);font-size:.85rem}
+nav button span{display:block;font-size:1.4rem}
+nav button.on{color:var(--violet);background:var(--bg)}
+.hero{background:linear-gradient(135deg,#4a1d86,#a23f8f);color:#fff;border-radius:20px;padding:1.5rem;margin:1rem 0;text-align:center}
+.hero b{display:block;font:500 4rem/1 Newsreader,Georgia,serif}
+.hero button{background:#fff;color:#4a1d86;border:0;margin-top:.75rem}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:.5rem 0}
+.cal i{aspect-ratio:1;border-radius:6px;background:var(--line);font:normal .75rem/1 Figtree,sans-serif;display:grid;place-items:center}
+.cal i.done{background:var(--violet);color:var(--on)}.cal i.now{outline:2px solid var(--violet);outline-offset:1px}
+progress{width:100%;height:.7rem;accent-color:var(--violet)}
+article,form{border-radius:18px}
+</style></head><body><main>
+<h1>OneCase</h1>
+<p class="mute">One case, one image, one line.</p>
+<input id="spec" placeholder="Your speciality, e.g. Radiology" aria-label="Your speciality" maxlength="40">
+<section class="tab on" id="home">
+<div class="hero"><b id="streak">0</b><p id="stats"></p><button id="go">Log today’s case</button></div>
+<article><h2 id="goal"></h2><progress id="bar" max="10" value="0" aria-label="Progress to next milestone"></progress></article>
+<article><h2>Last 4 weeks</h2><div class="cal" id="cal"></div></article>
+<div id="memory"></div>
+</section>
+<section class="tab" id="add">
+<form id="f">
+<label for="date">Date</label><input type="date" id="date" required>
+<label for="img">Photos (you can pick several)</label><input type="file" id="img" accept="image/*" multiple>
+<p class="mute">Get consent, and leave out faces, names, hospital numbers and identifying tattoos.</p>
+<label for="dx">Diagnosis</label><input id="dx" required placeholder="e.g. your working or final diagnosis">
+<label for="line">One line I learned</label><input id="line" required maxlength="200" placeholder="The one thing to remember from this case">
+<button class="main" id="save">Save case</button>
+<button type="button" id="cancel" hidden style="width:100%;margin-top:.5rem">Cancel edit</button>
+<p id="msg" role="status" class="mute"></p>
+</form>
+</section>
+<section class="tab" id="cases">
+<input type="search" id="q" placeholder="Search diagnosis or lesson" aria-label="Search cases">
+<div id="list"></div>
+<div class="row"><button id="exp" hidden>Save backup</button><label class="btn">Restore backup<input type="file" id="imp" accept=".json" hidden></label></div>
+<p class="mute">Cases are stored only in this browser on this device. Clearing browser data erases them, so save a backup often.</p>
+</section>
+<section class="tab" id="quiz"><div id="card"></div></section>
+</main>
+<nav>
+<button data-t="home" class="on"><span>🏠</span>Home</button>
+<button data-t="add"><span>➕</span>Add</button>
+<button data-t="cases"><span>🗂️</span>Cases</button>
+<button data-t="quiz"><span>🧠</span>Quiz</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+let db,cases=[],editing=null;
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const store=m=>db.transaction('c',m).objectStore('c');
+const photos=c=>c.photos||(c.img?[{src:c.img}]:[]);
+const ok=x=>String(x&&x.src||'').startsWith('data:image/');
+async function shrinkAll(files){const out=[];for(const f of files)out.push({src:await shrink(f)});return out}
+async function savePhotos(c,list){const x={...c,photos:list};delete x.img;await req(store('readwrite').put(x))}
+function gallery(c,a){
+  const all=photos(c),day=p=>p.f?p.date:c.date;
+  [...all].sort((x,y)=>day(x).localeCompare(day(y))).forEach(p=>{
+    const days=Math.round((new Date(p.date)-new Date(c.date))/864e5);
+    el('p',p.f?`Follow-up, ${p.date} (day ${days})${p.note?': '+p.note:''}`:'First visit',a).className='mute';
+    const i=el('img','',a);i.src=p.src;i.alt=c.dx;
+    const r=el('button','Remove photo',a);
+    r.onclick=async()=>{if(r.textContent==='Remove photo'){r.textContent='Tap again to remove';return}await savePhotos(c,all.filter(y=>y!==p));if(editing&&editing.id===c.id)reset();load()};
+  })
+}
+function follow(c,a,btn){
+  btn.disabled=true;
+  const f=el('form','',a),field=(label,type)=>{const l=el('label',label,f),i=el('input','',l);i.type=type;return i};
+  const d=field('Follow-up date','date');d.value=today();d.min=c.date;d.required=true;
+  const im=field('Photos','file');im.accept='image/*';im.multiple=true;im.required=true;
+  const note=field('What changed? (optional)','text');note.maxLength=200;
+  const go=el('button','Save follow-up',f);go.className='main';
+  f.onsubmit=async e=>{e.preventDefault();go.disabled=true;
+    try{const added=(await shrinkAll(im.files)).map(p=>({...p,f:1,date:d.value,note:note.value.trim()}));await savePhotos(c,[...photos(c),...added]);if(editing&&editing.id===c.id)reset();load()}
+    catch(x){go.disabled=false;go.textContent='Couldn’t save. Try JPG or PNG'}};
+}
+async function load(){cases=await req(store('readonly').getAll());cases.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);render()}
+function el(tag,text,parent){const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e}
+function show(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id===t));
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  if(t==='quiz')quiz();scrollTo(0,0)
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+$('go').onclick=()=>show('add');
+let last=null;
+function quiz(){
+  const C=$('card');C.textContent='';
+  if(!cases.length){el('p','Log a case first, then quiz yourself on it here.',C).className='mute';return}
+  const pool=cases.length>1?cases.filter(c=>c.id!==last):cases,c=pool[Math.floor(Math.random()*pool.length)];last=c.id;
+  const a=el('article','',C);const first=photos(c).find(p=>!p.f)||photos(c)[0];el('h2',first?'What’s the diagnosis?':'Which diagnosis taught you this?',a);
+  if(first){const i=el('img','',a);i.src=first.src;i.alt='Case image'}else el('blockquote',c.line,a);
+  const b=el('button','Reveal answer',a);b.className='main';
+  b.onclick=()=>{b.remove();el('h2',c.dx,a);if(first)el('blockquote',c.line,a);const n=el('button','Next case',a);n.className='main';n.onclick=quiz}
+}
+function home(days,s){
+  $('streak').textContent='🔥 '+s;
+  const n=cases.length,goal=[10,25,50,100,200,365,500,1000].find(g=>g>n)||n+500;
+  $('goal').textContent=`${goal-n} to your ${goal}-case badge`;$('bar').max=goal;$('bar').value=n;
+  const cal=$('cal');cal.textContent='';
+  for(let i=27;i>=0;i--){const d=new Date(today()+'T12:00Z');d.setUTCDate(d.getUTCDate()-i);const k=d.toISOString().slice(0,10);
+    el('i',String(d.getUTCDate()),cal).className=(days.has(k)?'done':'')+(i?'':' now')}
+  const M=$('memory');M.textContent='';
+  if(n){const c=cases[Math.floor(Math.random()*n)],a=el('article','',M);el('h2','Remember this one? '+c.dx,a);el('blockquote',c.line,a)}
+}
+function render(){
+  const days=new Set(cases.map(c=>c.date)),d=new Date(today()+'T12:00Z');let s=0;
+  const key=()=>d.toISOString().slice(0,10);
+  if(!days.has(key()))d.setUTCDate(d.getUTCDate()-1);
+  while(days.has(key())){s++;d.setUTCDate(d.getUTCDate()-1)}
+  $('stats').textContent=`day streak. Cases logged: ${cases.length}. ${days.has(today())?'Today is done 🎉':'Today’s case is waiting.'}`;
+  home(days,s);
+  const q=$('q').value.toLowerCase(),L=$('list');L.textContent='';
+  const shown=cases.filter(c=>(c.dx+' '+c.line).toLowerCase().includes(q));
+  if(!shown.length)el('p',cases.length?'No cases match.':'No cases yet. Add today’s above.',L).className='mute';
+  for(const c of shown){
+    const a=el('article','',L);el('h2',c.dx,a);el('p',c.date,a).className='mute';
+    el('blockquote',c.line,a);gallery(c,a);
+    const r=el('div','',a);r.className='row';
+    const fu=el('button','Add follow-up',r);fu.onclick=()=>follow(c,a,fu);
+    el('button','Edit',r).onclick=()=>{editing=c;$('date').value=c.date;$('dx').value=c.dx;$('line').value=c.line;$('save').textContent='Save changes';$('cancel').hidden=false;show('add')};
+    const del=el('button','Delete',r);
+    del.onclick=async()=>{if(del.textContent==='Delete'){del.textContent='Tap again to delete';return}await req(store('readwrite').delete(c.id));if(editing&&editing.id===c.id)reset();load()};
+  }
+}
+function reset(){editing=null;$('f').reset();$('date').value=today();$('save').textContent='Save case';$('cancel').hidden=true}
+async function shrink(file){
+  const b=await createImageBitmap(file),k=Math.min(1,1280/Math.max(b.width,b.height));
+  const c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;
+  c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)
+}
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const added=await shrinkAll($('img').files);
+    const c={date:$('date').value,dx:$('dx').value.trim(),line:$('line').value.trim(),photos:[...(editing?photos(editing):[]),...added]};
+    if(editing)c.id=editing.id;
+    await req(store('readwrite').put(c));reset();$('msg').textContent='';await load();show('home');
+  }catch(x){$('msg').textContent='Could not save. Try a JPG or PNG image, and check that private browsing is off.'}
+};
+$('cancel').onclick=reset;$('q').oninput=render;
+$('imp').onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    const seen=new Set(cases.map(c=>c.date+c.dx+c.line));let n=0;
+    for(const x of data){
+      if(!x.date||!x.dx||seen.has(x.date+x.dx+x.line))continue;
+      await req(store('readwrite').add({date:String(x.date),dx:String(x.dx),line:String(x.line||''),photos:(Array.isArray(x.photos)?x.photos:[{src:x.img}]).filter(ok).map(p=>p.f?{src:p.src,f:1,date:String(p.date),note:String(p.note||'')}:{src:p.src})}));n++;
+    }
+    $('msg').textContent=`Restored cases: ${n}.`;load();
+  }catch(x){$('msg').textContent='That file isn’t a case log backup.'}
+  e.target.value='';
+};
+try{$('spec').value=localStorage.getItem('spec')||''}catch(x){}
+$('spec').onchange=()=>{try{localStorage.setItem('spec',$('spec').value)}catch(x){}};
+reset();
+const o=indexedDB.open('dermlog',1);
+o.onupgradeneeded=()=>o.result.createObjectStore('c',{keyPath:'id',autoIncrement:true});
+req(o).then(r=>{db=r;load()}).catch(()=>$('msg').textContent='Storage is blocked in this browser, so cases can’t be saved.');
+$('exp').hidden=false;
+$('exp').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(cases)],{type:'application/json'}));l.download=`onecase-backup-${today()}.json`;l.click()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
