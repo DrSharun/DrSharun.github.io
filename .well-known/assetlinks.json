@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.drsharun.onecase",
+        "sha256_cert_fingerprints": ["0C:0D:F3:75:2B:F3:84:5F:7F:1F:8A:48:95:6A:88:01:08:A7:8A:16:57:1A:E1:59:CB:6B:10:BB:2B:72:EF:6A"]
+      }
+    }]
